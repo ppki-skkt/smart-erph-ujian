@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SMART e-RPH UJIAN</title>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #ede9fe, #dbeafe, #fce7f3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: #334155;
+    }
+
+    .card {
+      background: white;
+      width: 100%;
+      max-width: 600px;
+      padding: 32px;
+      border-radius: 24px;
+      box-shadow: 0 15px 50px #00000015;
+    }
+
+    h1 {
+      color: #6d28d9;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #64748b;
+      line-height: 1.6;
+    }
+
+    #login {
+      display: flex;
+      justify-content: center;
+      margin: 30px 0;
+    }
+
+    #status {
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .record {
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      padding: 16px;
+      margin: 12px 0;
+      border-radius: 12px;
+    }
+
+    button {
+      background: #6d28d9;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 25px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="card">
+
+    <h1>SMART e-RPH</h1>
+
+    <p class="subtitle">
+      PPKI SK Kesang Tua<br>
+      Ujian Pengasingan Akses Guru
+    </p>
+
+    <div id="login">
+      <div id="googleButton"></div>
+    </div>
+
+    <p id="status" role="status">
+      Sila log masuk menggunakan akaun Google.
+    </p>
+
+    <section id="dashboard" hidden>
+      <h2 id="namaGuru"></h2>
+      <p id="infoGuru"></p>
+
+      <hr>
+
+      <h3>Rekod RPH Saya</h3>
+
+      <div id="senaraiRPH"></div>
+
+      <button onclick="logKeluar()">
+        Log Keluar
+      </button>
+    </section>
+
+    <div class="footer">
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.0
+    </div>
+
+  </main>
+
+  <script>
+
+    const CLIENT_ID =
+      '639719802662-vpbs8r8evaohrccet8r98bisfntrv67k.apps.googleusercontent.com';
+
+    const WEB_APP_URL =
+      'https://script.google.com/macros/s/AKfycbyI6_vuQb2WFTSO1p_YLVklPbyMIroWhZX_-AoRk7_x8A7as9AU-W6eNNXsk-M0GNCSqw/exec';
+
+    const status = document.getElementById('status');
+
+    window.onload = function () {
+
+      if (!window.google?.accounts?.id) {
+        status.textContent =
+          'Perkhidmatan Google gagal dimuatkan. Muat semula halaman.';
+        return;
+      }
+
+      google.accounts.id.initialize({
+        client_id: CLIENT_ID,
+        callback: logMasuk,
+        auto_select: false
+      });
+
+      google.accounts.id.renderButton(
+        document.getElementById('googleButton'),
+        {
+          theme: 'outline',
+          size: 'large',
+          text: 'signin_with',
+          shape: 'pill'
+        }
+      );
+    };
+
+    async function logMasuk(response) {
+
+      document.getElementById('dashboard').hidden = true;
+      document.getElementById('senaraiRPH').replaceChildren();
+      document.getElementById('namaGuru').textContent = '';
+      document.getElementById('infoGuru').textContent = '';
+      document.getElementById('login').hidden = true;
+
+      status.textContent = 'Sedang mengesahkan akaun Google...';
+
+      try {
+
+        const result = await fetch(WEB_APP_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=UTF-8'
+          },
+          body: JSON.stringify({
+            credential: response.credential
+          }),
+          redirect: 'follow',
+          credentials: 'omit'
+        });
+
+        if (!result.ok) {
+          throw new Error('Sambungan gagal.');
+        }
+
+        const data = await result.json();
+
+        if (!data.success) {
+          status.textContent =
+            'Akses ditolak. Akaun tidak dibenarkan atau tidak aktif.';
+          document.getElementById('login').hidden = false;
+          return;
+        }
+
+        paparDashboard(data);
+
+      } catch (error) {
+
+        status.textContent =
+          'Sambungan gagal. Sila cuba semula.';
+
+        document.getElementById('login').hidden = false;
+      }
+    }
+
+    function paparDashboard(data) {
+
+      document.getElementById('login').hidden = true;
+      document.getElementById('dashboard').hidden = false;
+
+      status.textContent = 'Log masuk berjaya.';
+
+      document.getElementById('namaGuru').textContent =
+        'Selamat datang, ' + data.guru.nama;
+
+      document.getElementById('infoGuru').textContent =
+        'ID Guru: ' + data.guru.id_guru +
+        ' | ' + data.guru.emel;
+
+      const senarai = document.getElementById('senaraiRPH');
+
+      senarai.replaceChildren();
+
+      if (!data.rph || data.rph.length === 0) {
+        senarai.textContent = 'Tiada rekod RPH.';
+        return;
+      }
+
+      data.rph.forEach(function (rph) {
+
+        const kad = document.createElement('div');
+        kad.className = 'record';
+
+        const tajuk = document.createElement('strong');
+        tajuk.textContent = rph.tajuk;
+
+        const info = document.createElement('p');
+        info.textContent =
+          'ID RPH: ' + rph.id_rph +
+          ' | ID Guru: ' + rph.id_guru;
+
+        kad.appendChild(tajuk);
+        kad.appendChild(info);
+
+        senarai.appendChild(kad);
+
+      });
+    }
+
+    function logKeluar() {
+
+      google.accounts.id.disableAutoSelect();
+
+      document.getElementById('senaraiRPH').replaceChildren();
+      document.getElementById('namaGuru').textContent = '';
+      document.getElementById('infoGuru').textContent = '';
+      document.getElementById('dashboard').hidden = true;
+
+      location.reload();
+    }
+
+  </script>
+
+</body>
+</html>
