@@ -261,10 +261,12 @@
 
           <div class="penuh record">
             <strong>Bantuan AI: aktiviti terbeza</strong>
-            <p class="nota">Salin arahan, tampal dalam Gemini atau ChatGPT, kemudian
-              salin jawapan ke kotak Aktiviti. Semak dahulu sebelum guna.
-              Jangan masukkan nama murid.</p>
-            <button type="button" class="siap" onclick="salinArahanAI()">Salin Arahan AI</button>
+            <p class="nota">Aras tinggi, sederhana dan rendah. Semak dan ubah suai
+              ikut murid sebelum guna. Jangan masukkan nama murid.</p>
+            <button type="button" id="butangJana" onclick="janaAktiviti()">✨ Jana Aktiviti</button>
+            <p class="nota" id="statusJana" role="status"></p>
+            <p class="nota">Cara lain, jika janaan terus tidak berfungsi:</p>
+            <button type="button" class="kedua" onclick="salinArahanAI()">Salin Arahan AI</button>
             <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Buka Gemini</a>
             <p class="nota" id="statusAI" role="status"></p>
             <textarea id="arahanAI" rows="8" readonly hidden></textarea>
@@ -315,7 +317,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.9
+      SMART e-RPH PPKI SKKT | Versi Ujian 2.0
     </div>
 
   </main>
@@ -464,6 +466,7 @@
       kotor = false;
       rptMinggu.value = '';
       document.getElementById('statusAI').textContent = '';
+      document.getElementById('statusJana').textContent = '';
       document.getElementById('arahanAI').hidden = true;
       pratontonRPT();
       semakPanelRPT();
@@ -905,6 +908,63 @@
         'Aktiviti mesti konkrit, selamat, mudah disediakan dan sesuai dengan masa.',
         'Jangan tambah standard kurikulum lain.'
       ].join('\n');
+    }
+
+    async function janaAktiviti() {
+      const mesej = document.getElementById('statusJana');
+      const butang = document.getElementById('butangJana');
+      const rph = {};
+
+      ['kelas', 'subjek', 'masa', 'tajuk', 'standard_kandungan',
+       'standard_pembelajaran', 'objektif'
+      ].forEach(n => { rph[n] = borang.elements[n].value.trim(); });
+
+      if (!rph.tajuk || !rph.standard_pembelajaran) {
+        mesej.textContent = 'Isi tajuk dan Standard Pembelajaran dahulu.';
+        return;
+      }
+
+      const kotak = borang.elements.aktiviti;
+
+      if (kotak.value.trim() &&
+          !confirm('Ganti aktiviti yang sedia ada dengan janaan AI?')) {
+        return;
+      }
+
+      butang.disabled = true;
+      butang.textContent = 'Menjana...';
+      mesej.textContent = '';
+      const rekodAsal = suntingan;
+
+      try {
+        const data = await hantar({ tindakan: 'jana', sesi: sesi, rph: rph });
+
+        if (!data.success) {
+          if (data.kod === 'INPUT') {
+            mesej.textContent = data.message;
+          } else {
+            sesiGagal(data);
+          }
+          return;
+        }
+
+        // Jangan tulis jika borang sudah bertukar semasa menunggu.
+        if (suntingan !== rekodAsal ||
+            borang.elements.tajuk.value.trim() !== rph.tajuk) {
+          return;
+        }
+
+        kotak.value = data.aktiviti;
+        kotor = true;
+        mesej.textContent = 'Siap. Semak aktiviti dan ubah suai.';
+
+      } catch (error) {
+        mesej.textContent = 'Sambungan gagal. Sila cuba semula.';
+
+      } finally {
+        butang.disabled = false;
+        butang.textContent = '✨ Jana Aktiviti';
+      }
     }
 
     async function salinArahanAI() {
