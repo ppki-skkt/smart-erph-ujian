@@ -129,7 +129,7 @@
       <button id="butangTambah" onclick="bukaBorang()">+ Tambah RPH</button>
 
       <form id="borang" class="borang" onsubmit="simpanRPH(event)" hidden>
-        <h3>RPH Baharu (Draf)</h3>
+        <h3 id="tajukBorang">RPH Baharu (Draf)</h3>
         <p class="nota">Medan bertanda * wajib diisi. Jangan tulis nama murid.</p>
 
         <div class="grid">
@@ -202,7 +202,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.2
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.3
     </div>
 
   </main>
@@ -225,6 +225,25 @@
     let sesi = null;
     let kelasSubjek = null;
     let pemilikBorang = null;
+    let suntingan = null;   // { id_rph, versi } semasa edit
+    let kotor = false;      // ada isian belum disimpan
+
+    borang.addEventListener('input', () => { kotor = true; });
+
+    function kosongkanBorang() {
+      borang.reset();
+      isiSubjek();
+      suntingan = null;
+      kotor = false;
+      statusBorang.textContent = '';
+      document.getElementById('paparanHari').textContent = '';
+      document.getElementById('tajukBorang').textContent = 'RPH Baharu (Draf)';
+      document.getElementById('butangSimpan').textContent = 'Simpan Draf';
+    }
+
+    function bolehBuang() {
+      return !kotor || confirm('Isian belum disimpan akan dibuang. Teruskan?');
+    }
 
     window.onload = function () {
 
@@ -341,10 +360,8 @@
 
       // Jangan tunjukkan draf guru lain yang belum disimpan.
       if (pemilikBorang !== data.guru.id_guru) {
-        borang.reset();
+        kosongkanBorang();
         borang.hidden = true;
-        statusBorang.textContent = '';
-        document.getElementById('paparanHari').textContent = '';
         pemilikBorang = data.guru.id_guru;
       }
 
@@ -375,10 +392,25 @@
 
         const info = document.createElement('p');
         info.className = 'nota';
-        info.textContent = 'ID RPH: ' + rph.id_rph;
+        info.textContent = [
+          rph.tarikh || 'Tarikh belum diisi',
+          rph.kelas,
+          rph.subjek,
+          'Status: ' + (rph.status || 'Draf')
+        ].filter(Boolean).join(' | ');
 
         kad.appendChild(tajuk);
         kad.appendChild(info);
+
+        if (rph.status !== 'Dihantar') {
+          const edit = document.createElement('button');
+          edit.type = 'button';
+          edit.className = 'kedua';
+          edit.textContent = 'Edit';
+          edit.setAttribute('aria-label', 'Edit ' + rph.tajuk);
+          edit.onclick = () => editRPH(rph.id_rph, edit);
+          kad.appendChild(edit);
+        }
         senarai.appendChild(kad);
       });
     }
@@ -390,31 +422,42 @@
       select.appendChild(pilihan);
     }
 
+    // Muatkan senarai kelas dan subjek sekali sahaja.
+    async function sediakanPilihan() {
+      if (!kelasSubjek) {
+        status.textContent = 'Sedang menyediakan borang...';
+        const data = await hantar({ tindakan: 'pilihan', sesi: sesi });
+
+        if (!data.success) {
+          sesiGagal(data);
+          return false;
+        }
+
+        kelasSubjek = data.kelasSubjek;
+      }
+
+      const kelas = borang.elements.kelas;
+
+      if (kelas.options.length === 0) {
+        tambahPilihan(kelas, '', '-- Pilih kelas --');
+        Object.keys(kelasSubjek).forEach(k => tambahPilihan(kelas, k, k));
+        isiSubjek();
+      }
+
+      return true;
+    }
+
     async function bukaBorang() {
 
       const butang = document.getElementById('butangTambah');
       butang.disabled = true;
 
       try {
-        if (!kelasSubjek) {
-          status.textContent = 'Sedang menyediakan borang...';
+        if (!(await sediakanPilihan())) return;
 
-          const data = await hantar({ tindakan: 'pilihan', sesi: sesi });
-
-          if (!data.success) {
-            sesiGagal(data);
-            return;
-          }
-
-          kelasSubjek = data.kelasSubjek;
-        }
-
-        const kelas = borang.elements.kelas;
-
-        if (kelas.options.length === 0) {
-          tambahPilihan(kelas, '', '-- Pilih kelas --');
-          Object.keys(kelasSubjek).forEach(k => tambahPilihan(kelas, k, k));
-          isiSubjek();
+        if (suntingan) {
+          if (!bolehBuang()) return;
+          kosongkanBorang();
         }
 
         borang.hidden = false;
@@ -425,6 +468,59 @@
 
       } finally {
         butang.disabled = false;
+      }
+    }
+
+    async function editRPH(id, butang) {
+
+      if (!bolehBuang()) return;
+
+      butang.disabled = true;
+      butang.textContent = 'Membuka...';
+
+      try {
+        if (!(await sediakanPilihan())) return;
+
+        const data = await hantar({ tindakan: 'buka', sesi: sesi, id_rph: id });
+
+        if (!data.success) {
+          if (data.kod === 'INPUT') {
+            status.textContent = data.message;
+            status.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            sesiGagal(data);
+          }
+          return;
+        }
+
+        const rph = data.rph;
+        kosongkanBorang();
+
+        ['tarikh', 'minggu', 'masa', 'bil_murid', 'tajuk',
+         'standard_kandungan', 'standard_pembelajaran', 'objektif',
+         'aktiviti', 'bbm', 'refleksi'].forEach(nama => {
+          borang.elements[nama].value = rph[nama] || '';
+        });
+
+        borang.elements.kelas.value = rph.kelas || '';
+        isiSubjek();
+        borang.elements.subjek.value = rph.subjek || '';
+        paparHari();
+
+        suntingan = { id_rph: rph.id_rph, versi: rph.versi };
+        document.getElementById('tajukBorang').textContent = 'Edit RPH (Draf)';
+        document.getElementById('butangSimpan').textContent = 'Simpan Perubahan';
+
+        borang.hidden = false;
+        status.textContent = '';
+        borang.scrollIntoView({ behavior: 'smooth' });
+
+      } catch (error) {
+        status.textContent = 'Sambungan gagal. Sila cuba semula.';
+
+      } finally {
+        butang.disabled = false;
+        butang.textContent = 'Edit';
       }
     }
 
@@ -464,12 +560,18 @@
 
       const butang = document.getElementById('butangSimpan');
       const rph = Object.fromEntries(new FormData(borang));
+      const sedangEdit = suntingan !== null;
+      Object.assign(rph, suntingan || {});
 
       butang.disabled = true;
       statusBorang.textContent = 'Sedang menyimpan...';
 
       try {
-        const data = await hantar({ tindakan: 'tambah', sesi: sesi, rph: rph });
+        const data = await hantar({
+          tindakan: sedangEdit ? 'kemaskini' : 'tambah',
+          sesi: sesi,
+          rph: rph
+        });
 
         if (!data.success) {
           if (data.kod === 'INPUT') {
@@ -481,14 +583,14 @@
           return;
         }
 
-        borang.reset();
+        kosongkanBorang();
         borang.hidden = true;
-        isiSubjek();
-        document.getElementById('paparanHari').textContent = '';
-        statusBorang.textContent = '';
 
         await muatSemula();
-        status.textContent = 'Draf RPH berjaya disimpan.';
+        status.textContent = sedangEdit
+          ? 'Perubahan RPH berjaya disimpan.'
+          : 'Draf RPH berjaya disimpan.';
+        status.scrollIntoView({ behavior: 'smooth' });
 
       } catch (error) {
         statusBorang.textContent =
