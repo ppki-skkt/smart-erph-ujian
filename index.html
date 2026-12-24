@@ -83,6 +83,7 @@
 
     button.kedua { background: #e9d5ff; color: #581c87; }
     button.padam { background: #fee2e2; color: #991b1b; }
+    button.siap { background: #dcfce7; color: #166534; }
     button:disabled { opacity: 0.6; cursor: wait; }
 
     .footer {
@@ -203,7 +204,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.4
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.5
     </div>
 
   </main>
@@ -397,13 +398,24 @@
           rph.tarikh || 'Tarikh belum diisi',
           rph.kelas,
           rph.subjek,
-          'Status: ' + (rph.status || 'Draf')
+          'Status: ' + (rph.status === 'Dihantar' ? 'Siap' : 'Draf')
         ].filter(Boolean).join(' | ');
 
         kad.appendChild(tajuk);
         kad.appendChild(info);
 
-        if (rph.status !== 'Dihantar') {
+        if (rph.status === 'Dihantar') {
+          tambahButang(kad, 'Refleksi', 'kedua',
+            butang => bukaRefleksi(rph, kad, butang));
+
+          tambahButang(kad, 'Buka Semula', 'kedua', butang => {
+            if (!confirm('Buka semula "' + rph.tajuk + '" sebagai draf?')) return;
+            tindakanRekod(rph, butang, 'tarikBalik', 'RPH dibuka semula sebagai draf.');
+          });
+
+        } else {
+          tambahButang(kad, 'Siap', 'siap', butang => tandaSiap(rph, butang));
+
           const edit = document.createElement('button');
           edit.type = 'button';
           edit.className = 'kedua';
@@ -422,6 +434,142 @@
         }
         senarai.appendChild(kad);
       });
+    }
+
+    function tambahButang(bekas, teks, kelas, tindakan) {
+      const butang = document.createElement('button');
+      butang.type = 'button';
+      butang.className = kelas;
+      butang.textContent = teks;
+      butang.onclick = () => tindakan(butang);
+      bekas.appendChild(butang);
+      return butang;
+    }
+
+    function paparMesej(mesej) {
+      status.textContent = mesej;
+      status.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Kendalikan jawapan gagal daripada backend.
+    function gagal(data) {
+      if (data.kod === 'INPUT') {
+        paparMesej(data.message);
+      } else {
+        sesiGagal(data);
+      }
+    }
+
+    async function tindakanRekod(rph, butang, tindakan, mesejBerjaya) {
+      const teksAsal = butang.textContent;
+      butang.disabled = true;
+      butang.textContent = 'Sebentar...';
+
+      try {
+        const data = await hantar({
+          tindakan: tindakan, sesi: sesi, id_rph: rph.id_rph
+        });
+
+        if (!data.success) {
+          gagal(data);
+          return;
+        }
+
+        await muatSemula();
+        if (sesi) paparMesej(mesejBerjaya);
+
+      } catch (error) {
+        paparMesej('Sambungan gagal. Muat semula rekod untuk semak.');
+
+      } finally {
+        butang.disabled = false;
+        butang.textContent = teksAsal;
+      }
+    }
+
+    function tandaSiap(rph, butang) {
+      const sedangDiedit = suntingan && suntingan.id_rph === rph.id_rph;
+
+      if (sedangDiedit && !bolehBuang()) return;
+
+      if (!confirm('Tandakan "' + rph.tajuk + '" sebagai siap?\n' +
+                   'RPH akan dikunci. Refleksi masih boleh diisi.')) return;
+
+      if (sedangDiedit) {
+        kosongkanBorang();
+        borang.hidden = true;
+      }
+
+      tindakanRekod(rph, butang, 'hantar', 'RPH ditandakan siap.');
+    }
+
+    async function bukaRefleksi(rph, kad, butang) {
+      if (kad.querySelector('textarea')) return;
+
+      butang.disabled = true;
+
+      try {
+        const data = await hantar({
+          tindakan: 'bukaRefleksi', sesi: sesi, id_rph: rph.id_rph
+        });
+
+        if (!data.success) {
+          gagal(data);
+          butang.disabled = false;
+          return;
+        }
+
+        const ruang = document.createElement('div');
+        const label = document.createElement('label');
+        label.textContent = 'Refleksi (jangan tulis nama murid)';
+
+        const kotak = document.createElement('textarea');
+        kotak.maxLength = 3000;
+        kotak.value = data.refleksi;
+        label.appendChild(kotak);
+        ruang.appendChild(label);
+
+        tambahButang(ruang, 'Simpan Refleksi', 'siap', async simpan => {
+          simpan.disabled = true;
+
+          try {
+            const hasil = await hantar({
+              tindakan: 'simpanRefleksi',
+              sesi: sesi,
+              rph: {
+                id_rph: rph.id_rph,
+                versi: data.versi,
+                refleksi: kotak.value
+              }
+            });
+
+            if (!hasil.success) {
+              gagal(hasil);
+              return;
+            }
+
+            await muatSemula();
+            if (sesi) paparMesej('Refleksi berjaya disimpan.');
+
+          } catch (error) {
+            paparMesej('Sambungan gagal. Salin refleksi anda, kemudian cuba semula.');
+
+          } finally {
+            simpan.disabled = false;
+          }
+        });
+
+        tambahButang(ruang, 'Tutup', 'kedua', () => {
+          ruang.remove();
+          butang.disabled = false;
+        });
+
+        kad.appendChild(ruang);
+
+      } catch (error) {
+        paparMesej('Sambungan gagal. Sila cuba semula.');
+        butang.disabled = false;
+      }
     }
 
     function tambahPilihan(select, nilai, teks) {
