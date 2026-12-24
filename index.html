@@ -25,42 +25,50 @@
     .card {
       background: white;
       width: 100%;
-      max-width: 600px;
+      max-width: 700px;
       padding: 32px;
       border-radius: 24px;
       box-shadow: 0 15px 50px #00000015;
     }
 
-    h1 {
-      color: #6d28d9;
-      text-align: center;
-      margin-bottom: 8px;
-    }
+    h1 { color: #6d28d9; text-align: center; margin-bottom: 8px; }
+    .subtitle { text-align: center; color: #64748b; line-height: 1.6; }
+    #login { display: flex; justify-content: center; margin: 30px 0; }
+    #status { text-align: center; line-height: 1.6; }
 
-    .subtitle {
-      text-align: center;
-      color: #64748b;
-      line-height: 1.6;
-    }
-
-    #login {
-      display: flex;
-      justify-content: center;
-      margin: 30px 0;
-    }
-
-    #status {
-      text-align: center;
-      line-height: 1.6;
-    }
-
-    .record {
+    .record, .borang {
       background: #f5f3ff;
       border: 1px solid #ddd6fe;
       padding: 16px;
       margin: 12px 0;
       border-radius: 12px;
     }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .penuh { grid-column: 1 / -1; }
+
+    label { display: block; font-size: 14px; font-weight: bold; }
+
+    input, select, textarea {
+      width: 100%;
+      margin-top: 6px;
+      padding: 10px;
+      border: 1px solid #c4b5fd;
+      border-radius: 8px;
+      background: white;
+      color: #334155;
+      font: inherit;
+      font-weight: normal;
+    }
+
+    textarea { min-height: 80px; resize: vertical; }
+
+    .nota { font-size: 12px; color: #64748b; font-weight: normal; }
 
     button {
       background: #6d28d9;
@@ -73,6 +81,7 @@
       margin-right: 8px;
     }
 
+    button.kedua { background: #e9d5ff; color: #581c87; }
     button:disabled { opacity: 0.6; cursor: wait; }
 
     .footer {
@@ -83,6 +92,12 @@
     }
 
     [hidden] { display: none !important; }
+
+    @media (max-width: 560px) {
+      body { padding: 10px; }
+      .card { padding: 20px; }
+      .grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 
@@ -94,7 +109,7 @@
 
     <p class="subtitle">
       PPKI SK Kesang Tua<br>
-      Ujian Pengasingan Akses Guru
+      Rancangan Pengajaran Harian Digital
     </p>
 
     <div id="login">
@@ -111,6 +126,73 @@
 
       <hr>
 
+      <button id="butangTambah" onclick="bukaBorang()">+ Tambah RPH</button>
+
+      <form id="borang" class="borang" onsubmit="simpanRPH(event)" hidden>
+        <h3>RPH Baharu (Draf)</h3>
+        <p class="nota">Medan bertanda * wajib diisi. Jangan tulis nama murid.</p>
+
+        <div class="grid">
+          <label>Tarikh *
+            <input type="date" name="tarikh" required onchange="paparHari()">
+            <span class="nota" id="paparanHari"></span>
+          </label>
+
+          <label>Minggu
+            <input type="number" name="minggu" min="1" max="53">
+          </label>
+
+          <label>Kelas *
+            <select name="kelas" required onchange="isiSubjek()"></select>
+          </label>
+
+          <label>Subjek *
+            <select name="subjek" required></select>
+          </label>
+
+          <label>Masa
+            <input type="text" name="masa" maxlength="50"
+                   placeholder="cth: 8.00 - 9.00 pagi">
+          </label>
+
+          <label>Bilangan murid
+            <input type="number" name="bil_murid" min="0" max="99">
+          </label>
+
+          <label class="penuh">Tajuk *
+            <input type="text" name="tajuk" maxlength="200" required>
+          </label>
+
+          <label class="penuh">Standard Kandungan
+            <textarea name="standard_kandungan" maxlength="2000"></textarea>
+          </label>
+
+          <label class="penuh">Standard Pembelajaran
+            <textarea name="standard_pembelajaran" maxlength="2000"></textarea>
+          </label>
+
+          <label class="penuh">Objektif
+            <textarea name="objektif" maxlength="3000"></textarea>
+          </label>
+
+          <label class="penuh">Aktiviti
+            <textarea name="aktiviti" maxlength="5000"></textarea>
+          </label>
+
+          <label class="penuh">BBM
+            <textarea name="bbm" maxlength="1000"></textarea>
+          </label>
+
+          <label class="penuh">Refleksi
+            <textarea name="refleksi" maxlength="3000"></textarea>
+          </label>
+        </div>
+
+        <button type="submit" id="butangSimpan">Simpan Draf</button>
+        <button type="button" class="kedua" onclick="tutupBorang()">Tutup</button>
+        <p id="statusBorang" role="status"></p>
+      </form>
+
       <h3>Rekod RPH Saya</h3>
 
       <div id="senaraiRPH"></div>
@@ -120,7 +202,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.1
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.2
     </div>
 
   </main>
@@ -133,10 +215,16 @@
     const WEB_APP_URL =
       'https://script.google.com/macros/s/AKfycbyI6_vuQb2WFTSO1p_YLVklPbyMIroWhZX_-AoRk7_x8A7as9AU-W6eNNXsk-M0GNCSqw/exec';
 
+    const LABEL_SUBJEK = { A3: 'A3 - Asas 3M (BM, MAT, BI)' };
+
     const status = document.getElementById('status');
+    const borang = document.getElementById('borang');
+    const statusBorang = document.getElementById('statusBorang');
 
     // Disimpan dalam memori halaman sahaja.
     let sesi = null;
+    let kelasSubjek = null;
+    let pemilikBorang = null;
 
     window.onload = function () {
 
@@ -154,12 +242,7 @@
 
       google.accounts.id.renderButton(
         document.getElementById('googleButton'),
-        {
-          theme: 'outline',
-          size: 'large',
-          text: 'signin_with',
-          shape: 'pill'
-        }
+        { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' }
       );
     };
 
@@ -191,6 +274,14 @@
       kosongkanPaparan();
       document.getElementById('login').hidden = false;
       status.textContent = mesej;
+    }
+
+    function sesiGagal(data) {
+      kembaliKeLogMasuk(
+        data.kod === 'SESI_TAMAT'
+          ? 'Sesi telah tamat. Sila log masuk semula.'
+          : 'Akses ditolak. Sila log masuk semula.'
+      );
     }
 
     async function logMasuk(response) {
@@ -231,11 +322,7 @@
         const data = await hantar({ tindakan: 'senarai', sesi: sesi });
 
         if (!data.success) {
-          kembaliKeLogMasuk(
-            data.kod === 'SESI_TAMAT'
-              ? 'Sesi telah tamat. Sila log masuk semula.'
-              : 'Akses ditolak. Sila log masuk semula.'
-          );
+          sesiGagal(data);
           return;
         }
 
@@ -252,6 +339,15 @@
 
     function paparDashboard(data) {
 
+      // Jangan tunjukkan draf guru lain yang belum disimpan.
+      if (pemilikBorang !== data.guru.id_guru) {
+        borang.reset();
+        borang.hidden = true;
+        statusBorang.textContent = '';
+        document.getElementById('paparanHari').textContent = '';
+        pemilikBorang = data.guru.id_guru;
+      }
+
       document.getElementById('login').hidden = true;
       document.getElementById('dashboard').hidden = false;
 
@@ -259,8 +355,7 @@
         'Selamat datang, ' + data.guru.nama;
 
       document.getElementById('infoGuru').textContent =
-        'ID Guru: ' + data.guru.id_guru +
-        ' | ' + data.guru.emel;
+        'ID Guru: ' + data.guru.id_guru + ' | ' + data.guru.emel;
 
       const senarai = document.getElementById('senaraiRPH');
       senarai.replaceChildren();
@@ -279,14 +374,129 @@
         tajuk.textContent = rph.tajuk;
 
         const info = document.createElement('p');
-        info.textContent =
-          'ID RPH: ' + rph.id_rph +
-          ' | ID Guru: ' + rph.id_guru;
+        info.className = 'nota';
+        info.textContent = 'ID RPH: ' + rph.id_rph;
 
         kad.appendChild(tajuk);
         kad.appendChild(info);
         senarai.appendChild(kad);
       });
+    }
+
+    function tambahPilihan(select, nilai, teks) {
+      const pilihan = document.createElement('option');
+      pilihan.value = nilai;
+      pilihan.textContent = teks;
+      select.appendChild(pilihan);
+    }
+
+    async function bukaBorang() {
+
+      const butang = document.getElementById('butangTambah');
+      butang.disabled = true;
+
+      try {
+        if (!kelasSubjek) {
+          status.textContent = 'Sedang menyediakan borang...';
+
+          const data = await hantar({ tindakan: 'pilihan', sesi: sesi });
+
+          if (!data.success) {
+            sesiGagal(data);
+            return;
+          }
+
+          kelasSubjek = data.kelasSubjek;
+        }
+
+        const kelas = borang.elements.kelas;
+
+        if (kelas.options.length === 0) {
+          tambahPilihan(kelas, '', '-- Pilih kelas --');
+          Object.keys(kelasSubjek).forEach(k => tambahPilihan(kelas, k, k));
+          isiSubjek();
+        }
+
+        borang.hidden = false;
+        status.textContent = '';
+
+      } catch (error) {
+        status.textContent = 'Sambungan gagal. Sila cuba semula.';
+
+      } finally {
+        butang.disabled = false;
+      }
+    }
+
+    function isiSubjek() {
+      const subjek = borang.elements.subjek;
+      const senarai = (kelasSubjek || {})[borang.elements.kelas.value] || [];
+
+      subjek.replaceChildren();
+      tambahPilihan(subjek, '', '-- Pilih subjek --');
+      senarai.forEach(s => tambahPilihan(subjek, s, LABEL_SUBJEK[s] || s));
+    }
+
+    function paparHari() {
+      const nilai = borang.elements.tarikh.value;
+      const paparan = document.getElementById('paparanHari');
+
+      if (!nilai) {
+        paparan.textContent = '';
+        return;
+      }
+
+      const [tahun, bulan, hariBulan] = nilai.split('-');
+      const tarikh = new Date(Date.UTC(tahun, bulan - 1, hariBulan));
+      const hari = ['Ahad', 'Isnin', 'Selasa', 'Rabu',
+                    'Khamis', 'Jumaat', 'Sabtu'][tarikh.getUTCDay()];
+
+      paparan.textContent = hari + ', ' + hariBulan + '/' + bulan + '/' + tahun;
+    }
+
+    function tutupBorang() {
+      // Isi borang kekal sehingga disimpan atau log keluar.
+      borang.hidden = true;
+    }
+
+    async function simpanRPH(event) {
+      event.preventDefault();
+
+      const butang = document.getElementById('butangSimpan');
+      const rph = Object.fromEntries(new FormData(borang));
+
+      butang.disabled = true;
+      statusBorang.textContent = 'Sedang menyimpan...';
+
+      try {
+        const data = await hantar({ tindakan: 'tambah', sesi: sesi, rph: rph });
+
+        if (!data.success) {
+          if (data.kod === 'INPUT') {
+            statusBorang.textContent = data.message;
+          } else {
+            statusBorang.textContent = '';
+            sesiGagal(data);
+          }
+          return;
+        }
+
+        borang.reset();
+        borang.hidden = true;
+        isiSubjek();
+        document.getElementById('paparanHari').textContent = '';
+        statusBorang.textContent = '';
+
+        await muatSemula();
+        status.textContent = 'Draf RPH berjaya disimpan.';
+
+      } catch (error) {
+        statusBorang.textContent =
+          'Sambungan gagal. Semak senarai rekod dahulu sebelum cuba semula.';
+
+      } finally {
+        butang.disabled = false;
+      }
     }
 
     async function logKeluar() {
