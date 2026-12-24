@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ms">
 <head>
@@ -9,9 +8,7 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -73,7 +70,10 @@
       border-radius: 10px;
       cursor: pointer;
       margin-top: 15px;
+      margin-right: 8px;
     }
+
+    button:disabled { opacity: 0.6; cursor: wait; }
 
     .footer {
       text-align: center;
@@ -82,9 +82,7 @@
       margin-top: 25px;
     }
 
-    [hidden] {
-      display: none !important;
-    }
+    [hidden] { display: none !important; }
   </style>
 </head>
 
@@ -117,13 +115,12 @@
 
       <div id="senaraiRPH"></div>
 
-      <button onclick="logKeluar()">
-        Log Keluar
-      </button>
+      <button id="butangMuat" onclick="muatSemula()">Muat Semula Rekod</button>
+      <button onclick="logKeluar()">Log Keluar</button>
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.0
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.1
     </div>
 
   </main>
@@ -137,6 +134,9 @@
       'https://script.google.com/macros/s/AKfycbyI6_vuQb2WFTSO1p_YLVklPbyMIroWhZX_-AoRk7_x8A7as9AU-W6eNNXsk-M0GNCSqw/exec';
 
     const status = document.getElementById('status');
+
+    // Disimpan dalam memori halaman sahaja.
+    let sesi = null;
 
     window.onload = function () {
 
@@ -163,51 +163,90 @@
       );
     };
 
-    async function logMasuk(response) {
+    async function hantar(badan) {
+      const result = await fetch(WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify(badan),
+        redirect: 'follow',
+        credentials: 'omit'
+      });
 
+      if (!result.ok) {
+        throw new Error('Sambungan gagal.');
+      }
+
+      return result.json();
+    }
+
+    function kosongkanPaparan() {
       document.getElementById('dashboard').hidden = true;
       document.getElementById('senaraiRPH').replaceChildren();
       document.getElementById('namaGuru').textContent = '';
       document.getElementById('infoGuru').textContent = '';
-      document.getElementById('login').hidden = true;
+    }
 
+    function kembaliKeLogMasuk(mesej) {
+      sesi = null;
+      kosongkanPaparan();
+      document.getElementById('login').hidden = false;
+      status.textContent = mesej;
+    }
+
+    async function logMasuk(response) {
+
+      kosongkanPaparan();
+      document.getElementById('login').hidden = true;
       status.textContent = 'Sedang mengesahkan akaun Google...';
 
       try {
-
-        const result = await fetch(WEB_APP_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain;charset=UTF-8'
-          },
-          body: JSON.stringify({
-            credential: response.credential
-          }),
-          redirect: 'follow',
-          credentials: 'omit'
+        const data = await hantar({
+          tindakan: 'logMasuk',
+          credential: response.credential
         });
 
-        if (!result.ok) {
-          throw new Error('Sambungan gagal.');
+        if (!data.success) {
+          kembaliKeLogMasuk(
+            'Akses ditolak. Akaun tidak dibenarkan atau tidak aktif.'
+          );
+          return;
         }
 
-        const data = await result.json();
+        sesi = data.sesi;
+        paparDashboard(data);
+        status.textContent = 'Log masuk berjaya.';
+
+      } catch (error) {
+        kembaliKeLogMasuk('Sambungan gagal. Sila cuba semula.');
+      }
+    }
+
+    async function muatSemula() {
+
+      const butang = document.getElementById('butangMuat');
+      butang.disabled = true;
+      status.textContent = 'Sedang memuatkan rekod...';
+
+      try {
+        const data = await hantar({ tindakan: 'senarai', sesi: sesi });
 
         if (!data.success) {
-          status.textContent =
-            'Akses ditolak. Akaun tidak dibenarkan atau tidak aktif.';
-          document.getElementById('login').hidden = false;
+          kembaliKeLogMasuk(
+            data.kod === 'SESI_TAMAT'
+              ? 'Sesi telah tamat. Sila log masuk semula.'
+              : 'Akses ditolak. Sila log masuk semula.'
+          );
           return;
         }
 
         paparDashboard(data);
+        status.textContent = 'Rekod berjaya dikemas kini.';
 
       } catch (error) {
+        status.textContent = 'Sambungan gagal. Sila cuba semula.';
 
-        status.textContent =
-          'Sambungan gagal. Sila cuba semula.';
-
-        document.getElementById('login').hidden = false;
+      } finally {
+        butang.disabled = false;
       }
     }
 
@@ -215,8 +254,6 @@
 
       document.getElementById('login').hidden = true;
       document.getElementById('dashboard').hidden = false;
-
-      status.textContent = 'Log masuk berjaya.';
 
       document.getElementById('namaGuru').textContent =
         'Selamat datang, ' + data.guru.nama;
@@ -226,7 +263,6 @@
         ' | ' + data.guru.emel;
 
       const senarai = document.getElementById('senaraiRPH');
-
       senarai.replaceChildren();
 
       if (!data.rph || data.rph.length === 0) {
@@ -249,21 +285,23 @@
 
         kad.appendChild(tajuk);
         kad.appendChild(info);
-
         senarai.appendChild(kad);
-
       });
     }
 
-    function logKeluar() {
+    async function logKeluar() {
 
       google.accounts.id.disableAutoSelect();
+      kosongkanPaparan();
+      status.textContent = 'Sedang log keluar...';
 
-      document.getElementById('senaraiRPH').replaceChildren();
-      document.getElementById('namaGuru').textContent = '';
-      document.getElementById('infoGuru').textContent = '';
-      document.getElementById('dashboard').hidden = true;
+      try {
+        await hantar({ tindakan: 'logKeluar', sesi: sesi });
+      } catch (error) {
+        // Sesi akan tamat sendiri jika sambungan gagal.
+      }
 
+      sesi = null;
       location.reload();
     }
 
