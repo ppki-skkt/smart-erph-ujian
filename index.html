@@ -259,6 +259,17 @@
             <textarea name="aktiviti" maxlength="5000"></textarea>
           </label>
 
+          <div class="penuh record">
+            <strong>Bantuan AI: aktiviti terbeza</strong>
+            <p class="nota">Salin arahan, tampal dalam Gemini atau ChatGPT, kemudian
+              salin jawapan ke kotak Aktiviti. Semak dahulu sebelum guna.
+              Jangan masukkan nama murid.</p>
+            <button type="button" class="siap" onclick="salinArahanAI()">Salin Arahan AI</button>
+            <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Buka Gemini</a>
+            <p class="nota" id="statusAI" role="status"></p>
+            <textarea id="arahanAI" rows="8" readonly hidden></textarea>
+          </div>
+
           <label class="penuh">BBM
             <textarea name="bbm" maxlength="1000"></textarea>
           </label>
@@ -304,7 +315,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.8
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.9
     </div>
 
   </main>
@@ -319,7 +330,11 @@
     const WEB_APP_URL =
       'https://script.google.com/macros/s/AKfycbyI6_vuQb2WFTSO1p_YLVklPbyMIroWhZX_-AoRk7_x8A7as9AU-W6eNNXsk-M0GNCSqw/exec';
 
-    const LABEL_SUBJEK = { A3: 'A3 - Asas 3M (BM, MAT, BI)' };
+    const LABEL_SUBJEK = {
+      'A3-BM': '3M - Bahasa Melayu',
+      'A3-MT': '3M - Matematik',
+      'A3-BI': '3M - Bahasa Inggeris'
+    };
 
     const status = document.getElementById('status');
     const borang = document.getElementById('borang');
@@ -448,6 +463,8 @@
       suntingan = null;
       kotor = false;
       rptMinggu.value = '';
+      document.getElementById('statusAI').textContent = '';
+      document.getElementById('arahanAI').hidden = true;
       pratontonRPT();
       semakPanelRPT();
       paparRefleksiBorang('');
@@ -613,7 +630,7 @@
         info.textContent = [
           rph.tarikh || 'Tarikh belum diisi',
           rph.kelas,
-          rph.subjek,
+          LABEL_SUBJEK[rph.subjek] || rph.subjek,
           'Status: ' + (rph.status === 'Dihantar' ? 'Siap' : 'Draf')
         ].filter(Boolean).join(' | ');
 
@@ -817,7 +834,7 @@
     function semakPanelRPT() {
       document.getElementById('panelRPT').hidden = !(
         borang.elements.kelas.value === '2 E' &&
-        borang.elements.subjek.value === 'A3');
+        borang.elements.subjek.value === 'A3-MT');
     }
 
     borang.addEventListener('change', semakPanelRPT);
@@ -858,6 +875,60 @@
 
       if (!borang.elements.minggu.value) borang.elements.minggu.value = r.m;
       kotor = true;
+    }
+
+    function binaArahanAI() {
+      const isi = n => borang.elements[n].value.trim();
+      const subjek = LABEL_SUBJEK[isi('subjek')] || isi('subjek');
+
+      return [
+        'Anda guru Pendidikan Khas Integrasi (masalah pembelajaran) di sekolah rendah Malaysia.',
+        'Cadangkan aktiviti pengajaran terbeza dalam Bahasa Melayu.',
+        '',
+        'Kelas: ' + isi('kelas'),
+        'Subjek: ' + subjek,
+        'Masa: ' + (isi('masa') || '-'),
+        'Tajuk: ' + isi('tajuk'),
+        'Standard Kandungan: ' + isi('standard_kandungan'),
+        'Standard Pembelajaran:',
+        isi('standard_pembelajaran'),
+        'Objektif: ' + isi('objektif'),
+        '',
+        'Format jawapan (teks biasa, tanpa simbol markdown, ringkas):',
+        '1. Set induksi',
+        '2. Aktiviti Aras Tinggi',
+        '3. Aktiviti Aras Sederhana',
+        '4. Aktiviti Aras Rendah (dengan bimbingan guru)',
+        '5. Penutup',
+        '6. Cadangan BBM',
+        '',
+        'Aktiviti mesti konkrit, selamat, mudah disediakan dan sesuai dengan masa.',
+        'Jangan tambah standard kurikulum lain.'
+      ].join('\n');
+    }
+
+    async function salinArahanAI() {
+      const mesej = document.getElementById('statusAI');
+      const kotak = document.getElementById('arahanAI');
+
+      if (!borang.elements.tajuk.value.trim() ||
+          !borang.elements.standard_pembelajaran.value.trim()) {
+        mesej.textContent = 'Isi tajuk dan Standard Pembelajaran dahulu.';
+        return;
+      }
+
+      const arahan = binaArahanAI();
+
+      try {
+        await navigator.clipboard.writeText(arahan);
+        kotak.hidden = true;
+        mesej.textContent = 'Arahan disalin. Buka Gemini, tekan ⌘+V (atau Ctrl+V).';
+      } catch (error) {
+        kotak.value = arahan;
+        kotak.hidden = false;
+        kotak.select();
+        mesej.textContent = 'Salin teks di bawah secara manual.';
+      }
     }
 
     // Salin RPH lama sebagai draf baharu (tanpa tarikh dan refleksi).
@@ -1189,7 +1260,10 @@
       '1 I': '1 INOVATIF', '1 K': '1 KREATIF',
       '2 E': '2 EFEKTIF', '4 G': '4 GENERATIF'
     };
-    const NAMA_SUBJEK = { A3: '3M', PM: 'MORAL' };
+    const NAMA_SUBJEK = {
+      'A3-BM': '3M (BM)', 'A3-MT': '3M (MATEMATIK)', 'A3-BI': '3M (BI)',
+      A3: '3M', PM: 'MORAL'
+    };
     const TAJUK_HALAMAN = document.title;
 
     function elemen(tag, kelas, teks) {
