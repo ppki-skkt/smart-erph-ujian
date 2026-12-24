@@ -82,6 +82,7 @@
     }
 
     button.kedua { background: #e9d5ff; color: #581c87; }
+    button.padam { background: #fee2e2; color: #991b1b; }
     button:disabled { opacity: 0.6; cursor: wait; }
 
     .footer {
@@ -202,7 +203,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.3
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.4
     </div>
 
   </main>
@@ -410,6 +411,14 @@
           edit.setAttribute('aria-label', 'Edit ' + rph.tajuk);
           edit.onclick = () => editRPH(rph.id_rph, edit);
           kad.appendChild(edit);
+
+          const padam = document.createElement('button');
+          padam.type = 'button';
+          padam.className = 'padam';
+          padam.textContent = 'Padam';
+          padam.setAttribute('aria-label', 'Padam ' + rph.tajuk);
+          padam.onclick = () => padamRPH(rph, padam);
+          kad.appendChild(padam);
         }
         senarai.appendChild(kad);
       });
@@ -521,6 +530,58 @@
       } finally {
         butang.disabled = false;
         butang.textContent = 'Edit';
+      }
+    }
+
+    async function padamRPH(rph, butang) {
+
+      const pasti = confirm(
+        'Padam RPH "' + rph.tajuk + '"?\n' +
+        'Ia akan hilang daripada senarai anda.'
+      );
+      if (!pasti) return;
+
+      butang.disabled = true;
+      butang.textContent = 'Memadam...';
+
+      try {
+        const data = await hantar({
+          tindakan: 'padam',
+          sesi: sesi,
+          id_rph: rph.id_rph
+        });
+
+        if (!data.success) {
+          if (data.kod === 'INPUT') {
+            status.textContent = data.message;
+            status.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            sesiGagal(data);
+          }
+          return;
+        }
+
+        // Tutup borang jika RPH yang dipadam sedang diedit.
+        if (suntingan && suntingan.id_rph === rph.id_rph) {
+          kosongkanBorang();
+          borang.hidden = true;
+        }
+
+        await muatSemula();
+
+        if (sesi) {
+          status.textContent = 'RPH berjaya dipadam.';
+          status.scrollIntoView({ behavior: 'smooth' });
+        }
+
+      } catch (error) {
+        status.textContent =
+          'Sambungan gagal. Muat semula rekod untuk semak.';
+        status.scrollIntoView({ behavior: 'smooth' });
+
+      } finally {
+        butang.disabled = false;
+        butang.textContent = 'Padam';
       }
     }
 
