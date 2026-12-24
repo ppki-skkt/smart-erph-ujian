@@ -95,6 +95,61 @@
 
     [hidden] { display: none !important; }
 
+    #cetakan { display: none; }
+
+    @page { size: A4 portrait; margin: 10mm; }
+
+    @media print {
+      body.sedang-cetak {
+        display: block;
+        min-height: 0;
+        padding: 0;
+        background: white;
+        color: black;
+      }
+      body.sedang-cetak > * { display: none !important; }
+      body.sedang-cetak > #cetakan {
+        display: block !important;
+        font-family: Arial, sans-serif;
+        font-size: 10pt;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      #cetakan .hari + .hari { break-before: page; }
+      #cetakan .tajuk-utama {
+        background: #ffff00;
+        text-align: center;
+        font-size: 15pt;
+        font-weight: bold;
+        padding: 6px;
+        margin-bottom: 8px;
+      }
+      #cetakan table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        margin-bottom: 14px;
+        break-inside: avoid;
+      }
+      #cetakan td {
+        border: 1px solid black;
+        padding: 3px 5px;
+        vertical-align: top;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #cetakan td.label { background: #cfe2f3; font-weight: bold; }
+      #cetakan td.pemisah { background: black; height: 8px; padding: 0; }
+      #cetakan .semak {
+        width: 45%;
+        margin-left: auto;
+        margin-top: 20px;
+        line-height: 1.6;
+        break-inside: avoid;
+      }
+      #cetakan .garis { margin-top: 45px; }
+    }
+
     @media (max-width: 560px) {
       body { padding: 10px; }
       .card { padding: 20px; }
@@ -196,6 +251,30 @@
         <p id="statusBorang" role="status"></p>
       </form>
 
+      <div class="borang">
+        <h3>Cetak RPH Mingguan (PDF)</h3>
+        <p class="nota">Hanya RPH berstatus Siap akan dicetak.</p>
+
+        <div class="grid">
+          <label>Minggu
+            <input type="number" id="cetakMinggu" min="1" max="53">
+          </label>
+          <label>Tahun
+            <input type="number" id="cetakTahun" value="2027">
+          </label>
+          <label>Nama penyemak
+            <input type="text" id="cetakPenyemak" maxlength="80">
+          </label>
+          <label>Jawatan penyemak
+            <input type="text" id="cetakJawatan" maxlength="80">
+          </label>
+        </div>
+
+        <button type="button" id="butangCetak" onclick="cetakMinggu()">
+          Cetak Minggu
+        </button>
+      </div>
+
       <h3>Rekod RPH Saya</h3>
 
       <div id="senaraiRPH"></div>
@@ -205,10 +284,12 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.6
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.7
     </div>
 
   </main>
+
+  <div id="cetakan"></div>
 
   <script>
 
@@ -398,6 +479,8 @@
       document.getElementById('senaraiRPH').replaceChildren();
       document.getElementById('namaGuru').textContent = '';
       document.getElementById('infoGuru').textContent = '';
+      document.getElementById('cetakan').replaceChildren();
+      document.body.classList.remove('sedang-cetak');
     }
 
     function kembaliKeLogMasuk(mesej) {
@@ -928,6 +1011,159 @@
 
       } finally {
         butang.disabled = false;
+      }
+    }
+
+    const NAMA_KELAS = {
+      '1 I': '1 INOVATIF', '1 K': '1 KREATIF',
+      '2 E': '2 EFEKTIF', '4 G': '4 GENERATIF'
+    };
+    const NAMA_SUBJEK = { A3: '3M', PM: 'MORAL' };
+    const TAJUK_HALAMAN = document.title;
+
+    function elemen(tag, kelas, teks) {
+      const e = document.createElement(tag);
+      if (kelas) e.className = kelas;
+      if (teks !== undefined) e.textContent = teks;
+      return e;
+    }
+
+    // sel = [teks, adalahLabel, bilanganLajur]
+    function barisJadual(jadual, sel) {
+      const tr = jadual.insertRow();
+      sel.forEach(([teks, label, lajur]) => {
+        const td = tr.insertCell();
+        td.textContent = teks || '';
+        if (label) td.className = 'label';
+        td.colSpan = lajur || 1;
+      });
+    }
+
+    function jadualRPH(rph) {
+      const jadual = elemen('table');
+      const lajur = elemen('colgroup');
+
+      [20, 13, 9, 14, 10, 10, 9, 15].forEach(lebar => {
+        const col = elemen('col');
+        col.style.width = lebar + '%';
+        lajur.appendChild(col);
+      });
+      jadual.appendChild(lajur);
+
+      barisJadual(jadual, [
+        ['MINGGU', true], [rph.minggu], ['HARI', true],
+        [rph.hari.toUpperCase(), false, 2],
+        ['TARIKH', true], [rph.tarikh, false, 2]
+      ]);
+
+      barisJadual(jadual, [
+        ['SUBJEK', true], [NAMA_SUBJEK[rph.subjek] || rph.subjek],
+        ['KELAS', true], [NAMA_KELAS[rph.kelas] || rph.kelas],
+        ['BIL MURID', true], [rph.bil_murid],
+        ['MASA', true], [rph.masa]
+      ]);
+
+      const refleksi = rph.refleksi ||
+        AYAT_REFLEKSI.map(a => '___ / ___ ' + a[1]).join('\n');
+
+      [
+        ['TAJUK', rph.tajuk],
+        ['STANDARD KANDUNGAN', rph.standard_kandungan],
+        ['STANDARD PEMBELAJARAN', rph.standard_pembelajaran],
+        ['OBJEKTIF PEMBELAJARAN', rph.objektif],
+        ['AKTIVITI', rph.aktiviti],
+        ['BBM', rph.bbm],
+        ['REFLEKSI', refleksi]
+      ].forEach(([label, isi]) => {
+        barisJadual(jadual, [[label, true], [isi, false, 7]]);
+      });
+
+      const pemisah = jadual.insertRow().insertCell();
+      pemisah.colSpan = 8;
+      pemisah.className = 'pemisah';
+
+      return jadual;
+    }
+
+    function binaCetakan(senarai, penyemak, jawatan) {
+      const ruang = document.getElementById('cetakan');
+      ruang.replaceChildren();
+
+      let tarikh = null;
+      let hari = null;
+
+      senarai.forEach(rph => {
+        if (rph.tarikh !== tarikh) {
+          tarikh = rph.tarikh;
+          hari = elemen('section', 'hari');
+          hari.appendChild(elemen('div', 'tajuk-utama',
+            'RANCANGAN PENGAJARAN HARIAN SK KESANG TUA'));
+          ruang.appendChild(hari);
+        }
+        hari.appendChild(jadualRPH(rph));
+      });
+
+      const semak = elemen('div', 'semak');
+      semak.append(
+        elemen('div', '', 'Disemak oleh :'),
+        elemen('div', 'garis', '.............................................'),
+        elemen('div', '', penyemak.toUpperCase()),
+        elemen('div', '', jawatan.toUpperCase()),
+        elemen('div', '', 'SK KESANG TUA')
+      );
+      hari.appendChild(semak);
+    }
+
+    window.addEventListener('afterprint', () => {
+      document.body.classList.remove('sedang-cetak');
+      document.title = TAJUK_HALAMAN;
+    });
+
+    async function cetakMinggu() {
+      const minggu = document.getElementById('cetakMinggu').value;
+      const tahun = document.getElementById('cetakTahun').value;
+      const butang = document.getElementById('butangCetak');
+
+      if (!minggu || !tahun) {
+        paparMesej('Sila isi minggu dan tahun.');
+        return;
+      }
+
+      butang.disabled = true;
+      butang.textContent = 'Menyediakan...';
+
+      try {
+        const data = await hantar({
+          tindakan: 'cetak', sesi: sesi, minggu: minggu, tahun: tahun
+        });
+
+        if (!data.success) {
+          gagal(data);
+          return;
+        }
+
+        if (data.senarai.length === 0) {
+          paparMesej('Tiada RPH berstatus Siap untuk minggu ' + minggu + '.');
+          return;
+        }
+
+        binaCetakan(
+          data.senarai,
+          document.getElementById('cetakPenyemak').value.trim(),
+          document.getElementById('cetakJawatan').value.trim()
+        );
+
+        document.title = 'RPH Minggu ' + minggu + ' ' + tahun;
+        document.body.classList.add('sedang-cetak');
+        status.textContent = data.senarai.length + ' RPH disediakan.';
+        window.print();
+
+      } catch (error) {
+        paparMesej('Sambungan gagal. Sila cuba semula.');
+
+      } finally {
+        butang.disabled = false;
+        butang.textContent = 'Cetak Minggu';
       }
     }
 
