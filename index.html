@@ -158,7 +158,10 @@
           </label>
 
           <label>Bilangan murid
-            <input type="number" name="bil_murid" min="0" max="99">
+            <input type="text" name="bil_murid" maxlength="5"
+                   pattern="\d{1,2}/\d{1,2}" placeholder="cth: 8/9"
+                   title="Hadir/jumlah, contoh 8/9">
+            <span class="nota">Hadir / jumlah murid</span>
           </label>
 
           <label class="penuh">Tajuk *
@@ -185,9 +188,7 @@
             <textarea name="bbm" maxlength="1000"></textarea>
           </label>
 
-          <label class="penuh">Refleksi
-            <textarea name="refleksi" maxlength="3000"></textarea>
-          </label>
+          <div class="penuh" id="ruangRefleksi"></div>
         </div>
 
         <button type="submit" id="butangSimpan">Simpan Draf</button>
@@ -204,7 +205,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 1.5
+      SMART e-RPH PPKI SKKT | Versi Ujian 1.6
     </div>
 
   </main>
@@ -229,6 +230,114 @@
     let pemilikBorang = null;
     let suntingan = null;   // { id_rph, versi } semasa edit
     let kotor = false;      // ada isian belum disimpan
+    let refleksiBorang = null;
+
+    const AYAT_REFLEKSI = [
+      ['Pengayaan', 'murid dapat mencapai objektif pembelajaran dengan baik dan diberi latihan pengayaan.'],
+      ['Pengukuhan', 'murid dapat mencapai objektif pembelajaran dengan bimbingan dan diberi latihan pengukuhan.'],
+      ['Pemulihan', 'murid tidak dapat mencapai objektif pembelajaran dan diberi latihan pemulihan.']
+    ];
+
+    // Baca semula bilangan daripada ayat refleksi yang disimpan.
+    function bacaRefleksi(teks) {
+      const baris = String(teks || '').split('\n');
+      if (baris.length !== 3) return null;
+
+      let jumlah = '';
+      const bilangan = [];
+
+      for (let i = 0; i < 3; i++) {
+        const padan = baris[i].match(/^(\d{1,2}|___) \/ (\d{1,2}|___) (.*)$/);
+        if (!padan || padan[3] !== AYAT_REFLEKSI[i][1]) return null;
+
+        bilangan.push(padan[1] === '___' ? '' : padan[1]);
+        if (padan[2] !== '___') jumlah = padan[2];
+      }
+
+      return { jumlah: jumlah, bilangan: bilangan };
+    }
+
+    // Tiga kotak bilangan; ayat penuh disiapkan oleh sistem.
+    function buatRefleksi(teksAsal, jumlahAwal) {
+      const asal = bacaRefleksi(teksAsal);
+      const elemen = document.createElement('div');
+
+      function kotak(nama, nilai) {
+        const label = document.createElement('label');
+        label.textContent = nama;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = 0;
+        input.max = 99;
+        input.value = nilai || '';
+        label.appendChild(input);
+        grid.appendChild(label);
+        return input;
+      }
+
+      const tajuk = document.createElement('p');
+      tajuk.innerHTML = '<strong>Refleksi</strong> ' +
+        '<span class="nota">(isi bilangan murid sahaja)</span>';
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      elemen.append(tajuk, grid);
+
+      const jumlah = kotak('Jumlah murid',
+        (asal && asal.jumlah) || jumlahAwal);
+      const bil = AYAT_REFLEKSI.map((ayat, i) =>
+        kotak(ayat[0], asal ? asal.bilangan[i] : ''));
+
+      if (teksAsal && !asal) {
+        const lama = document.createElement('p');
+        lama.className = 'nota';
+        lama.textContent = 'Refleksi lama (diganti jika bilangan diisi): ' +
+          teksAsal;
+        elemen.appendChild(lama);
+      }
+
+      return {
+        elemen: elemen,
+        jumlah: jumlah,
+        nilai: function () {
+          if (bil.every(k => k.value === '')) {
+            return { teks: asal ? '' : (teksAsal || '') };
+          }
+
+          const semua = Number(jumlah.value);
+
+          if (!semua) {
+            return { ralat: 'Isi jumlah murid untuk refleksi.' };
+          }
+
+          if (bil.reduce((t, k) => t + Number(k.value), 0) > semua) {
+            return { ralat: 'Bilangan refleksi melebihi jumlah murid.' };
+          }
+
+          return {
+            teks: AYAT_REFLEKSI.map((ayat, i) => {
+              const n = Number(bil[i].value);
+              return (n ? n + ' / ' + semua : '___ / ___') + ' ' + ayat[1];
+            }).join('\n')
+          };
+        }
+      };
+    }
+
+    function jumlahDaripada(bilMurid) {
+      return String(bilMurid || '').split('/')[1] || '';
+    }
+
+    function paparRefleksiBorang(teks) {
+      refleksiBorang = buatRefleksi(
+        teks, jumlahDaripada(borang.elements.bil_murid.value));
+      document.getElementById('ruangRefleksi')
+        .replaceChildren(refleksiBorang.elemen);
+    }
+
+    borang.elements.bil_murid.addEventListener('input', () => {
+      const n = jumlahDaripada(borang.elements.bil_murid.value);
+      if (refleksiBorang && n) refleksiBorang.jumlah.value = n;
+    });
 
     borang.addEventListener('input', () => { kotor = true; });
 
@@ -237,6 +346,7 @@
       isiSubjek();
       suntingan = null;
       kotor = false;
+      paparRefleksiBorang('');
       statusBorang.textContent = '';
       document.getElementById('paparanHari').textContent = '';
       document.getElementById('tajukBorang').textContent = 'RPH Baharu (Draf)';
@@ -504,7 +614,7 @@
     }
 
     async function bukaRefleksi(rph, kad, butang) {
-      if (kad.querySelector('textarea')) return;
+      if (kad.querySelector('input')) return;
 
       butang.disabled = true;
 
@@ -520,16 +630,17 @@
         }
 
         const ruang = document.createElement('div');
-        const label = document.createElement('label');
-        label.textContent = 'Refleksi (jangan tulis nama murid)';
-
-        const kotak = document.createElement('textarea');
-        kotak.maxLength = 3000;
-        kotak.value = data.refleksi;
-        label.appendChild(kotak);
-        ruang.appendChild(label);
+        const borangRefleksi = buatRefleksi(data.refleksi, '');
+        ruang.appendChild(borangRefleksi.elemen);
 
         tambahButang(ruang, 'Simpan Refleksi', 'siap', async simpan => {
+          const isi = borangRefleksi.nilai();
+
+          if (isi.ralat) {
+            paparMesej(isi.ralat);
+            return;
+          }
+
           simpan.disabled = true;
 
           try {
@@ -539,7 +650,7 @@
               rph: {
                 id_rph: rph.id_rph,
                 versi: data.versi,
-                refleksi: kotak.value
+                refleksi: isi.teks
               }
             });
 
@@ -552,7 +663,7 @@
             if (sesi) paparMesej('Refleksi berjaya disimpan.');
 
           } catch (error) {
-            paparMesej('Sambungan gagal. Salin refleksi anda, kemudian cuba semula.');
+            paparMesej('Sambungan gagal. Catat bilangan tadi, kemudian cuba semula.');
 
           } finally {
             simpan.disabled = false;
@@ -655,7 +766,7 @@
 
         ['tarikh', 'minggu', 'masa', 'bil_murid', 'tajuk',
          'standard_kandungan', 'standard_pembelajaran', 'objektif',
-         'aktiviti', 'bbm', 'refleksi'].forEach(nama => {
+         'aktiviti', 'bbm'].forEach(nama => {
           borang.elements[nama].value = rph[nama] || '';
         });
 
@@ -663,6 +774,7 @@
         isiSubjek();
         borang.elements.subjek.value = rph.subjek || '';
         paparHari();
+        paparRefleksiBorang(rph.refleksi);
 
         suntingan = { id_rph: rph.id_rph, versi: rph.versi };
         document.getElementById('tajukBorang').textContent = 'Edit RPH (Draf)';
@@ -771,6 +883,15 @@
       const rph = Object.fromEntries(new FormData(borang));
       const sedangEdit = suntingan !== null;
       Object.assign(rph, suntingan || {});
+
+      const refleksi = refleksiBorang.nilai();
+
+      if (refleksi.ralat) {
+        statusBorang.textContent = refleksi.ralat;
+        return;
+      }
+
+      rph.refleksi = refleksi.teks;
 
       butang.disabled = true;
       statusBorang.textContent = 'Sedang menyimpan...';
