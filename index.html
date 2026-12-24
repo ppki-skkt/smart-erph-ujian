@@ -263,7 +263,7 @@
             <strong>Bantuan AI: aktiviti terbeza</strong>
             <p class="nota">Aras tinggi, sederhana dan rendah. Semak dan ubah suai
               ikut murid sebelum guna. Jangan masukkan nama murid.</p>
-            <button type="button" id="butangJana" onclick="janaAktiviti()">✨ Jana Aktiviti</button>
+            <button type="button" id="butangJana" onclick="janaAktiviti()">✨ Jana Aktiviti &amp; BBM</button>
             <p class="nota" id="statusJana" role="status"></p>
             <p class="nota">Cara lain, jika janaan terus tidak berfungsi:</p>
             <button type="button" class="kedua" onclick="salinArahanAI()">Salin Arahan AI</button>
@@ -317,7 +317,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 2.0
+      SMART e-RPH PPKI SKKT | Versi Ujian 2.1
     </div>
 
   </main>
@@ -926,8 +926,10 @@
 
       const kotak = borang.elements.aktiviti;
 
-      if (kotak.value.trim() &&
-          !confirm('Ganti aktiviti yang sedia ada dengan janaan AI?')) {
+      const kotakBBM = borang.elements.bbm;
+
+      if ((kotak.value.trim() || kotakBBM.value.trim()) &&
+          !confirm('Ganti aktiviti dan BBM yang sedia ada dengan janaan AI?')) {
         return;
       }
 
@@ -955,15 +957,16 @@
         }
 
         kotak.value = data.aktiviti;
+        if (data.bbm) kotakBBM.value = data.bbm;
         kotor = true;
-        mesej.textContent = 'Siap. Semak aktiviti dan ubah suai.';
+        mesej.textContent = 'Siap. Semak aktiviti dan BBM, kemudian ubah suai.';
 
       } catch (error) {
         mesej.textContent = 'Sambungan gagal. Sila cuba semula.';
 
       } finally {
         butang.disabled = false;
-        butang.textContent = '✨ Jana Aktiviti';
+        butang.textContent = '✨ Jana Aktiviti & BBM';
       }
     }
 
