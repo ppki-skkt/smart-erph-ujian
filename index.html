@@ -320,7 +320,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 2.4
+      SMART e-RPH PPKI SKKT | Versi Ujian 2.5
     </div>
 
   </main>
@@ -961,6 +961,24 @@
       kotor = true;
     }
 
+    // Tahap kelas Tahun 1 untuk janaan AI (tanpa nama atau maklumat diri murid).
+    const PROFIL_AI = {
+      '1 K': 'PENTING, tahap kelas ini kefungsian rendah. Ketiga-tiga aras mesti sangat asas: ' +
+        'satu langkah sahaja, objek sebenar atau gambar besar, bantuan fizikal, banyak ulangan. ' +
+        'Respons seperti memandang, menunjuk, menyentuh, memadan atau meniru sudah diterima. ' +
+        'Jangan minta murid menulis, membaca, menyebut dengan betul atau bekerja berdikari. ' +
+        'Aras Rendah: bantuan fizikal penuh. Aras Sederhana: bantuan fizikal separa. ' +
+        'Aras Tinggi: tunjuk cara guru.',
+      '1 I': 'PENTING, tahap kelas ini boleh belajar tetapi perlu bimbingan penuh. ' +
+        'Ketiga-tiga aras mesti dibimbing guru, arahan pendek, dua atau tiga langkah mudah, ' +
+        'tunjuk cara dan ulangan. Jangan minta murid bekerja berdikari.'
+    };
+
+    // Ditambah pada objektif yang dihantar kepada AI sahaja, tidak disimpan.
+    function objektifUntukAI(kelas, objektif) {
+      return PROFIL_AI[kelas] ? objektif + '\n\n' + PROFIL_AI[kelas] : objektif;
+    }
+
     function binaArahanAI() {
       const isi = n => borang.elements[n].value.trim();
       const subjek = LABEL_SUBJEK[isi('subjek')] || isi('subjek');
@@ -976,7 +994,7 @@
         'Standard Kandungan: ' + isi('standard_kandungan'),
         'Standard Pembelajaran:',
         isi('standard_pembelajaran'),
-        'Objektif: ' + isi('objektif'),
+        'Objektif: ' + objektifUntukAI(isi('kelas'), isi('objektif')),
         '',
         'Format jawapan (teks biasa, tanpa simbol markdown, ringkas):',
         '1. Set induksi',
@@ -999,6 +1017,7 @@
       ['kelas', 'subjek', 'masa', 'tajuk', 'standard_kandungan',
        'standard_pembelajaran', 'objektif'
       ].forEach(n => { rph[n] = borang.elements[n].value.trim(); });
+      rph.objektif = objektifUntukAI(rph.kelas, rph.objektif);
 
       if (!rph.tajuk || !rph.standard_pembelajaran) {
         mesej.textContent = 'Isi tajuk dan Standard Pembelajaran dahulu.';
