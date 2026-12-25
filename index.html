@@ -97,7 +97,7 @@
 
     #cetakan { display: none; }
 
-    @page { size: A4 portrait; margin: 12mm 8mm; }
+    @page { size: A4 portrait; margin: 4mm 8mm; }
 
     @media print {
       body.sedang-cetak {
@@ -116,6 +116,12 @@
         font-size: 10pt;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+      }
+      /* Ruang atas dan bawah kekal walaupun Margins = Minimum atau None. */
+      #cetakan .hari {
+        padding: 10mm 0;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
       }
       #cetakan .hari + .hari { break-before: page; }
       #cetakan .tajuk-utama {
@@ -300,6 +306,9 @@
           <label>Tahun
             <input type="number" id="cetakTahun" value="2027">
           </label>
+          <label>Satu hari sahaja (pilihan)
+            <input type="date" id="cetakTarikh">
+          </label>
           <label>Nama penyemak
             <input type="text" id="cetakPenyemak" maxlength="80">
           </label>
@@ -322,7 +331,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 2.7
+      SMART e-RPH PPKI SKKT | Versi Ujian 2.8
     </div>
 
   </main>
@@ -1569,20 +1578,28 @@
           return;
         }
 
-        if (data.senarai.length === 0) {
-          paparMesej('Tiada RPH berstatus Siap untuk minggu ' + minggu + '.');
+        // Tarikh diisi: cetak hari itu sahaja (rekod disimpan DD/MM/YYYY).
+        const pilih = document.getElementById('cetakTarikh').value
+          .split('-').reverse().join('/');
+        const senarai = pilih
+          ? data.senarai.filter(r => r.tarikh === pilih) : data.senarai;
+
+        if (senarai.length === 0) {
+          paparMesej('Tiada RPH berstatus Siap untuk minggu ' + minggu +
+            (pilih ? ' pada ' + pilih : '') + '.');
           return;
         }
 
         binaCetakan(
-          data.senarai,
+          senarai,
           document.getElementById('cetakPenyemak').value.trim(),
           document.getElementById('cetakJawatan').value.trim()
         );
 
-        document.title = 'RPH Minggu ' + minggu + ' ' + tahun;
+        document.title = pilih ? 'RPH ' + pilih.replaceAll('/', '-')
+          : 'RPH Minggu ' + minggu + ' ' + tahun;
         document.body.classList.add('sedang-cetak');
-        status.textContent = data.senarai.length + ' RPH disediakan.';
+        status.textContent = senarai.length + ' RPH disediakan.';
         window.print();
 
       } catch (error) {
