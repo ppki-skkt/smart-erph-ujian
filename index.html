@@ -320,7 +320,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 2.5
+      SMART e-RPH PPKI SKKT | Versi Ujian 2.6
     </div>
 
   </main>
@@ -1009,6 +1009,22 @@
       ].join('\n');
     }
 
+    // AI kadang-kadang meletakkan BBM dahulu, lalu aktiviti terbawa ke kotak BBM.
+    function asingkanJanaan(aktiviti, bbm) {
+      let a = (aktiviti || '').trim();
+      let b = (bbm || '').trim();
+      const m = /(^|\n)[ \t]*(1[.)][ \t]*)?Set induksi/i.exec(b);
+      if (m) {
+        a = [a, b.slice(m.index).trim()].filter(Boolean).join('\n');
+        b = b.slice(0, m.index);
+      }
+      const tajukBBM = /(^|\n)[ \t]*(6[.)][ \t]*)?(Cadangan )?BBM[ \t]*:?[ \t]*(?=\n|$)/gi;
+      return {
+        aktiviti: a.replace(tajukBBM, '').trim(),
+        bbm: b.replace(tajukBBM, '').trim()
+      };
+    }
+
     async function janaAktiviti() {
       const mesej = document.getElementById('statusJana');
       const butang = document.getElementById('butangJana');
@@ -1056,8 +1072,9 @@
           return;
         }
 
-        kotak.value = data.aktiviti;
-        if (data.bbm) kotakBBM.value = data.bbm;
+        const hasil = asingkanJanaan(data.aktiviti, data.bbm);
+        kotak.value = hasil.aktiviti;
+        if (hasil.bbm) kotakBBM.value = hasil.bbm;
         kotor = true;
         mesej.textContent = 'Siap. Semak aktiviti dan BBM, kemudian ubah suai.';
 
