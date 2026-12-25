@@ -97,7 +97,7 @@
 
     #cetakan { display: none; }
 
-    @page { size: A4 portrait; margin: 10mm; }
+    @page { size: A4 portrait; margin: 12mm 8mm; }
 
     @media print {
       body.sedang-cetak {
@@ -110,6 +110,8 @@
       body.sedang-cetak > * { display: none !important; }
       body.sedang-cetak > #cetakan {
         display: block !important;
+        box-sizing: border-box;
+        padding: 0 10mm;
         font-family: Arial, sans-serif;
         font-size: 10pt;
         -webkit-print-color-adjust: exact;
@@ -320,7 +322,7 @@
     </section>
 
     <div class="footer">
-      SMART e-RPH PPKI SKKT | Versi Ujian 2.6
+      SMART e-RPH PPKI SKKT | Versi Ujian 2.7
     </div>
 
   </main>
